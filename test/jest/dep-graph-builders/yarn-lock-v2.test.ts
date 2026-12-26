@@ -54,6 +54,27 @@ describe('yarn.lock v2 root optionalDependencies', () => {
     expect(ids).toContain('picocolors@1.1.1');
   });
 
+  it('keeps a missing root optional dependency as missing instead of throwing in strict mode', async () => {
+    const missingYarnLock = yarnLock.replace(
+      /\n"picocolors@npm:\^1\.1\.0":\n(?:  .*\n)*/,
+      '\n',
+    );
+    const dg = await parseYarnLockV2Project(pkgJson, missingYarnLock, {
+      includeDevDeps: false,
+      includeOptionalDeps: true,
+      strictOutOfSync: true,
+      pruneWithinTopLevelDeps: true,
+    });
+    const picocolors = dg.getPkgs().find((pkg) => pkg.name === 'picocolors');
+    expect(picocolors).toBeDefined();
+    const node = dg
+      .toJSON()
+      .graph.nodes.find((n) =>
+        n.pkgId.startsWith('picocolors@'),
+      );
+    expect(node?.info?.labels?.missingLockFileEntry).toBe('true');
+  });
+
   it('omits root optionalDependencies when includeOptionalDeps is false', async () => {
     const dg = await parseYarnLockV2Project(pkgJson, yarnLock, {
       includeDevDeps: false,
